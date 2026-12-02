@@ -6,6 +6,18 @@
     <link rel="stylesheet" href="{{ asset('css/gestion.css') }}">
 @endpush
 
+@php
+    $gravedad = strtolower(trim($incidente->gravedad));
+
+    $claseGravedad = match ($gravedad) {
+        'leve' => 'gravedad-leve',
+        'moderado' => 'gravedad-moderado',
+        'grave' => 'gravedad-grave',
+        'fatal' => 'gravedad-fatal',
+        default => 'gravedad-desconocida',
+    };
+@endphp
+
 @section('contenido')
     <section class="gestion">
 
@@ -30,30 +42,114 @@
         </div>
 
 
-        <div class="panel-tarjeta gestion-detalle">
-            <h2>Datos generales</h2>
+        <div class="detalle-superior-grid">
 
-            <dl class="detalle-datos">
-                @foreach ([
-                    'Fecha' => $incidente->fecha,
-                    'Hora' => $incidente->hora ? substr($incidente->hora, 0, 5) : 'Sin informar',
-                    'Gravedad' => ucfirst($incidente->gravedad),
-                    'Estado' => ucfirst($incidente->estado),
-                    'Heridos' => $incidente->heridos,
-                    'Fallecidos' => $incidente->fatalidad,
-                    'Chofer' => $incidente->chofer?->nombre ?? 'Sin asignar',
-                    'Vehículo' => $incidente->vehiculo?->patente ?? 'Sin asignar',
-                    'Clima' => $incidente->clima ?? 'Sin informar',
-                    'Estado de calzada' => $incidente->estado_calzada ?? 'Sin informar',
-                    'Latitud' => $incidente->latitud,
-                    'Longitud' => $incidente->longitud
-                    ] as $etiqueta => $valor)
-                    <div>
-                        <dt>{{ $etiqueta }}</dt>
-                        <dd>{{ $valor }}</dd>
+            {{-- Columna izquierda: Captura del incidente --}}
+            <div class="panel-tarjeta gestion-detalle detalle-captura-card">
+                <div class="detalle-subtitulo-barra">
+                    <h2>Captura del incidente</h2>
+                </div>
+
+                @if ($incidente->imagen)
+                    @php
+                        $urlImagen = Str::startsWith($incidente->imagen, ['http://', 'https://'])
+                            ? $incidente->imagen
+                            : asset('storage/' . $incidente->imagen);
+                    @endphp
+
+                    <figure class="detalle-captura-marco">
+                        <img
+                            src="{{ $urlImagen }}"
+                            alt="Captura del incidente #{{ $incidente->id }}"
+                            class="detalle-captura-img"
+                            loading="lazy"
+                        >
+                        <button
+                            type="button"
+                            class="detalle-captura-zoom"
+                            data-abrir-modal-imagen="{{ $urlImagen }}"
+                        >
+                            Ampliar imagen
+                        </button>
+                    </figure>
+                @else
+                    <div class="detalle-captura-vacia">
+                        <p>Sin captura adjunta</p>
+                        <span>Podrás cargar una imagen desde el botón <strong>Modificar</strong>.</span>
                     </div>
-                @endforeach
-            </dl>
+                @endif
+            </div>
+
+            {{-- Columna derecha: Datos generales con lectura limpia --}}
+            <div class="panel-tarjeta gestion-detalle detalle-general-card">
+                <h2>Datos generales</h2>
+
+                {{-- Franja resumen de indicadores clave --}}
+                <div class="detalle-resumen-franja">
+                    <div class="detalle-resumen-item">
+                        <span class="detalle-etiqueta">Gravedad</span>
+                        <strong @class(['detalle-valor-destacado', $claseGravedad])>{{ ucfirst($incidente->gravedad) }}</strong>
+                    </div>
+
+                    <div class="detalle-resumen-item">
+                        <span class="detalle-etiqueta">Estado</span>
+                        <strong class="detalle-valor-destacado">{{ ucfirst($incidente->estado) }}</strong>
+                    </div>
+
+                    <div class="detalle-resumen-item">
+                        <span class="detalle-etiqueta">Afectados</span>
+                        <strong class="detalle-valor-destacado">
+                            {{ $incidente->heridos }} {{ $incidente->heridos === 1 ? 'herido' : 'heridos' }}
+                            ·
+                            {{ $incidente->fatalidad }} {{ $incidente->fatalidad === 1 ? 'fallecido' : 'fallecidos' }}
+                        </strong>
+                    </div>
+                </div>
+
+                {{-- Grupo 1: Registro y entorno --}}
+                <div class="detalle-bloque-datos">
+                    <h3 class="detalle-grupo-titulo">Registro y entorno</h3>
+
+                    <dl class="detalle-lista-limpia">
+                        <div>
+                            <dt>Fecha</dt>
+                            <dd>{{ $incidente->fecha }}</dd>
+                        </div>
+                        <div>
+                            <dt>Hora</dt>
+                            <dd>{{ $incidente->hora ? substr($incidente->hora, 0, 5) : 'Sin informar' }}</dd>
+                        </div>
+                        <div>
+                            <dt>Clima</dt>
+                            <dd>{{ $incidente->clima ? ucfirst($incidente->clima) : 'Sin informar' }}</dd>
+                        </div>
+                        <div>
+                            <dt>Estado de calzada</dt>
+                            <dd>{{ $incidente->estado_calzada ? ucfirst($incidente->estado_calzada) : 'Sin informar' }}</dd>
+                        </div>
+                    </dl>
+                </div>
+
+                {{-- Grupo 2: Unidad y geolocalización --}}
+                <div class="detalle-bloque-datos">
+                    <h3 class="detalle-grupo-titulo">Unidad y geolocalización</h3>
+
+                    <dl class="detalle-lista-limpia detalle-lista-unidad">
+                        <div>
+                            <dt>Chofer</dt>
+                            <dd>{{ $incidente->chofer?->nombre ?? 'Sin asignar' }}</dd>
+                        </div>
+                        <div>
+                            <dt>Vehículo</dt>
+                            <dd>{{ $incidente->vehiculo?->patente ?? 'Sin asignar' }}</dd>
+                        </div>
+                        <div class="detalle-coordenadas">
+                            <dt>Coordenadas (Lat, Lon)</dt>
+                            <dd>{{ $incidente->latitud }}, {{ $incidente->longitud }}</dd>
+                        </div>
+                    </dl>
+                </div>
+            </div>
         </div>
 
         <div class="panel-tarjeta gestion-detalle">
@@ -164,4 +260,41 @@
         </div>
 
     </section>
+
+    {{-- Modal para ampliar captura --}}
+    <dialog id="modal-captura-incidente" class="detalle-modal-imagen">
+        <div class="detalle-modal-contenido">
+            <div class="detalle-modal-barra">
+                <span>Captura — Incidente #{{ $incidente->id }}</span>
+                <button type="button" id="cerrar-modal-imagen" class="panel-boton gestion-boton-secundario">
+                    Cerrar
+                </button>
+            </div>
+            <img id="modal-captura-src" src="" alt="Captura ampliada del incidente">
+        </div>
+    </dialog>
 @endsection
+
+@push('scripts')
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const modal = document.getElementById('modal-captura-incidente');
+            const imgModal = document.getElementById('modal-captura-src');
+            const btnAbrir = document.querySelector('[data-abrir-modal-imagen]');
+            const btnCerrar = document.getElementById('cerrar-modal-imagen');
+
+            if (modal && btnAbrir && imgModal) {
+                btnAbrir.addEventListener('click', () => {
+                    imgModal.src = btnAbrir.dataset.abrirModalImagen;
+                    modal.showModal();
+                });
+
+                btnCerrar?.addEventListener('click', () => modal.close());
+
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) modal.close();
+                });
+            }
+        });
+    </script>
+@endpush

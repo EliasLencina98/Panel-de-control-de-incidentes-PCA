@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Illuminate\Validation\Rule;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Storage;
 
 class IncidenteController extends Controller
 {
@@ -78,12 +79,18 @@ class IncidenteController extends Controller
             "estado_calzada" => ["nullable", "string"],
             "clima" => ["nullable", "string"],
             "descripcion" => ["string", "required"],
+            "imagen" => ["nullable", "image", "mimes:jpg,jpeg,png,webp", "max:4096"],
             "causa_raiz" => ["nullable", "in:Factor humano,Falla mecanica,Condiciones climaticas,Otro"],
             "accion_correlativa" => ["nullable", "string"],
             "estado" => ["nullable", "in:pendiente,en proceso,resuelto"],
             "vehiculo_id" => ["nullable", "exists:vehiculo,id"],
             "chofer_id" => ["nullable", "exists:chofer,id"],
         ]);
+
+        $rutaImagen = null;
+        if ($request->hasFile("imagen")) {
+            $rutaImagen = $request->file("imagen")->store("incidentes", "public");
+        }
 
         // calculamos automaticamente la gravedad usando la matriz de gravedad
         $gravedadCalculada = Incidente::calcularGravedad(
@@ -105,6 +112,7 @@ class IncidenteController extends Controller
             "estado_calzada" => $validated["estado_calzada"] ?? null,
             "clima" => $validated["clima"] ?? null,
             "descripcion" => $validated["descripcion"],
+            "imagen" => $rutaImagen ?? null,
             "causa_raiz" => $validated["causa_raiz"] ?? null,
             "accion_correlativa" => $validated["accion_correlativa"] ?? null,
             "estado" => $validated["estado"] ?? 'pendiente',
@@ -145,12 +153,27 @@ class IncidenteController extends Controller
             "estado_calzada" => ["nullable", "string"],
             "clima" => ["nullable", "string"],
             "descripcion" => ["string", "required"],
+            "imagen" => ["nullable", "image", "mimes:jpg,jpeg,png,webp", "max:4096"],
             "causa_raiz" => ["nullable", "in:Factor humano,Falla mecanica,Condiciones climaticas,Otro"],
             "accion_correlativa" => ["nullable", "string"],
             "estado" => ["required", "in:pendiente,en proceso,resuelto"],
             "vehiculo_id" => ["required", "exists:vehiculo,id"],
             "chofer_id" => ["required", "exists:chofer,id"],
         ]);
+
+        if ($request->hasFile("imagen")) {
+            if (
+                $incidente->imagen &&
+                !str_starts_with($incidente->imagen, 'http://') &&
+                !str_starts_with($incidente->imagen, 'https://')
+            ) {
+                Storage::disk('public')->delete($incidente->imagen);
+            }
+
+            $datosValidados["imagen"] = $request->file("imagen")->store("incidentes", "public");
+        } else {
+            unset($datosValidados["imagen"]);
+        }
 
         // en caso que se modifique el tipo, heridos o fatalidad, volvemos a recalcular
         $datosValidados['gravedad'] = Incidente::calcularGravedad(
@@ -218,11 +241,11 @@ class IncidenteController extends Controller
 
             $consulta->where(function ($query) use ($buscar) {
                 $query->where("tipo", "like", $buscar)
-                ->orWhereHas("chofer", function ($chofer) use ($buscar) {
+                    ->orWhereHas("chofer", function ($chofer) use ($buscar) {
                         $chofer->where("nombre", "like", $buscar);
-                })->orWhereHas("vehiculo", function ($vehiculo) use ($buscar) {
+                    })->orWhereHas("vehiculo", function ($vehiculo) use ($buscar) {
                         $vehiculo->where("patente", "like", $buscar);
-                });
+                    });
             });
         }
 
@@ -340,12 +363,12 @@ class IncidenteController extends Controller
             ],
             'por_tipo'      => $porTipo,
             'incidentes' => $incidentes,
-            ]);
+        ]);
     }
 
 
     //Acciones administrador
-    public function asignarResponsable (Request $request, int $id)
+    public function asignarResponsable(Request $request, int $id)
     {
         $incidente = Incidente::findOrFail($id);
 
@@ -357,7 +380,7 @@ class IncidenteController extends Controller
         $asignado = $incidente->responsables()->where("users.id", $datos["usuario_id"])->exists();
 
         //Comprobacion de su asignacion
-        if($asignado){
+        if ($asignado) {
             return redirect()->route("incidentes.show", $id)->with("mensaje", "El usuario ya esta signado.");
         }
 
@@ -365,20 +388,18 @@ class IncidenteController extends Controller
         $incidente->responsables()->attach($datos["usuario_id"], ["fecha_asignacion" => now()->toDateString()]);
 
         return redirect()->route("incidentes.show", $id)->with("mensaje", "Responsable asigando correctamente");
-
     }
 
 
 
-    public function quitarResponsable (int $id, int $usuario)
+    public function quitarResponsable(int $id, int $usuario)
     {
         $incidente = Incidente::findOrFail($id);
 
         //Eliminacion de usuario como responsable (no de Users)
         $eliminado = $incidente->responsables()->detach($usuario); //1: asignado y 0: no esta asignado a ningun incidente 
 
-        return redirect()->route("incidentes.show", $id)->with("mensaje", $eliminado ? 
-        "El usuario fue removido correctamente." : "El usuario no estaba asignado al incidente.");
+        return redirect()->route("incidentes.show", $id)->with("mensaje", $eliminado ?
+            "El usuario fue removido correctamente." : "El usuario no estaba asignado al incidente.");
     }
-    
 }

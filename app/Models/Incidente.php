@@ -18,6 +18,7 @@ class Incidente extends Model
         "estado_calzada", /** nullable */
         "clima", /** nullable */
         "descripcion", /** nullable */
+        "imagen",
         "causa_raiz", /** nullable */
         "accion_correlativa", /** nullable */
         "estado",  /** default pendiente */

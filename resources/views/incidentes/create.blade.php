@@ -34,7 +34,7 @@
             </ul>
         @endif
 
-        <form action="{{ route('incidentes.store') }}" method="POST">
+        <form action="{{ route('incidentes.store') }}" method="POST" enctype="multipart/form-data>
             @csrf
 
             <div class="incidente-columnas">
@@ -51,6 +51,11 @@
                         <div>
                             <label for="hora">Hora (Opcional)</label>
                             <input type="time" id="hora" name="hora" value="{{ old('hora') }}">
+                        </div>
+
+                        <div>
+                            <label for="imagen">Imagen:</label>
+                            <input type="file" id="imagen" name="imagen" accept="image/jpeg,image/png,image/webp" value="{{ old('imagen') }}">
                         </div>
 
                         <div class="campo-completo">
